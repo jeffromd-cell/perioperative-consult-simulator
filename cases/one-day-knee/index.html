@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The One-Day Knee · Perioperative Consult Simulator</title>
+<meta name="description" content="A branching, checklist-driven perioperative consult simulation for anesthesiology and perioperative medicine learners.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  [hidden]{display:none!important}
+  img{max-width:100%}
+  :root{
+    --paper:#eef2f1;
+    --paper-raised:#ffffff;
+    --paper-sunken:#e3e9e7;
+    --ink:#1b2430;
+    --ink-soft:#4c5866;
+    --ink-faint:#7c8894;
+    --hairline:#ccd6d2;
+    --accent:#146b63;
+    --accent-ink:#0d4b45;
+    --accent-soft:#d9ece8;
+    --good:#276b48;
+    --good-soft:#dcefe1;
+    --warn:#8a5a1c;
+    --warn-soft:#f5e6c8;
+    --bad:#96332a;
+    --bad-soft:#f4dcd8;
+    --lock:#aab3ae;
+    --shadow: 0 1px 2px rgba(20,30,28,.06), 0 6px 20px rgba(20,30,28,.05);
+    --radius: 3px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --paper:#131a1b;
+      --paper-raised:#1b2426;
+      --paper-sunken:#0f1516;
+      --ink:#e7ece9;
+      --ink-soft:#aab8b3;
+      --ink-faint:#788a84;
+      --hairline:#31403c;
+      --accent:#5cbcac;
+      --accent-ink:#8fd4c7;
+      --accent-soft:#1c3733;
+      --good:#7cc79a;
+      --good-soft:#193225;
+      --warn:#e0ab5c;
+      --warn-soft:#3a2d16;
+      --bad:#e28a7e;
+      --bad-soft:#3a201d;
+      --lock:#4a5652;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 24px rgba(0,0,0,.35);
+    }
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,h4{
+    font-family:'Source Serif 4', Georgia, serif;
+    font-weight:600;
+    text-wrap:balance;
+    margin:0 0 .5em;
+    color:var(--ink);
+  }
+  p{margin:0 0 1em; max-width:70ch;}
+  .mono{font-family:'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric:tabular-nums;}
+  a{color:var(--accent-ink);}
+  button{font-family:inherit;}
+  ::selection{background:var(--accent-soft); color:var(--ink);}
+
+  .shell{
+    display:grid;
+    grid-template-columns: 268px minmax(0,1fr);
+    max-width:1180px;
+    margin:0 auto;
+    min-height:100vh;
+  }
+  @media (max-width: 880px){
+    .shell{grid-template-columns: 1fr;}
+  }
+
+  .rail{
+    position:sticky; top:0; align-self:start;
+    height:100vh;
+    overflow-y:auto;
+    padding:28px 20px 28px 24px;
+    border-right:1px solid var(--hairline);
+  }
+  @media (max-width: 880px){
+    .rail{
+      position:static; height:auto; border-right:none;
+      border-bottom:1px solid var(--hairline);
+      padding:18px 20px;
+    }
+  }
+  .back-link{
+    display:inline-block; font-size:12.5px; text-decoration:none; color:var(--ink-faint);
+    margin-bottom:16px;
+  }
+  .back-link:hover{color:var(--accent-ink);}
+  .rail-eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; letter-spacing:.09em; text-transform:uppercase;
+    color:var(--accent-ink); margin-bottom:6px;
+  }
+  .rail-title{
+    font-size:19px; margin-bottom:2px; line-height:1.25;
+  }
+  .rail-sub{
+    font-size:12.5px; color:var(--ink-faint); margin-bottom:22px;
+  }
+  .navlist{list-style:none; margin:0 0 24px; padding:0;}
+  .navitem{
+    display:flex; gap:10px; align-items:baseline;
+    padding:7px 0; font-size:13.5px; color:var(--ink-faint);
+    cursor:default; border-bottom:1px solid transparent;
+  }
+  .navitem .num{font-family:'IBM Plex Mono',monospace; font-size:11px; width:16px; flex:none;}
+  .navitem.is-unlocked{color:var(--ink-soft); cursor:pointer;}
+  .navitem.is-unlocked:hover{color:var(--ink);}
+  .navitem.is-current{color:var(--accent-ink); font-weight:600;}
+  .navitem.is-current .num{color:var(--accent-ink);}
+  .navitem.is-done .num::after{content:"✓"; margin-left:2px;}
+
+  .snapshot{
+    background:var(--paper-raised);
+    border:1px solid var(--hairline);
+    border-radius:var(--radius);
+    padding:14px 15px;
+    box-shadow:var(--shadow);
+  }
+  .snapshot h4{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--ink-faint); font-weight:600; margin-bottom:10px;
+  }
+  .snap-row{
+    display:flex; justify-content:space-between; gap:8px;
+    font-size:12.5px; padding:3px 0; border-bottom:1px dotted var(--hairline);
+  }
+  .snap-row:last-child{border-bottom:none;}
+  .snap-row .k{color:var(--ink-faint);}
+  .snap-row .v{font-family:'IBM Plex Mono',monospace; text-align:right;}
+  .snap-flag{color:var(--warn); font-weight:600;}
+  .score-pill{
+    margin-top:14px; font-family:'IBM Plex Mono',monospace; font-size:12px;
+    color:var(--ink-faint); text-align:center;
+  }
+  .score-pill b{color:var(--ink);}
+
+  main{padding:40px 44px 120px; min-width:0;}
+  @media (max-width:880px){ main{padding:28px 20px 90px;} }
+
+  .stage{
+    max-width:720px;
+    padding:38px 0;
+    border-top:1px solid var(--hairline);
+  }
+  .stage:first-of-type{border-top:none; padding-top:0;}
+  .stage.locked{display:none;}
+
+  .stage-eyebrow{
+    display:flex; align-items:center; gap:10px;
+    font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--accent-ink); margin-bottom:10px;
+  }
+  .stage-eyebrow .n{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:22px; height:22px; border-radius:50%;
+    background:var(--accent-soft); color:var(--accent-ink);
+    font-size:11px; font-weight:600;
+  }
+  .stage h2{font-size:26px;}
+  .stage .lede{font-size:15.5px; color:var(--ink-soft);}
+
+  .callout{
+    border:1px solid var(--hairline);
+    background:var(--paper-raised);
+    border-radius:var(--radius);
+    padding:16px 18px;
+    margin:18px 0;
+    box-shadow:var(--shadow);
+  }
+  .callout.warn{background:var(--warn-soft); border-color:transparent;}
+  .callout.bad{background:var(--bad-soft); border-color:transparent;}
+  .callout h4{font-size:13px; text-transform:uppercase; letter-spacing:.06em; font-family:'IBM Plex Mono',monospace; margin-bottom:8px;}
+  .callout.warn h4{color:var(--warn);}
+  .callout.bad h4{color:var(--bad);}
+  .callout p:last-child{margin-bottom:0;}
+
+  .data-table{
+    width:100%; border-collapse:collapse; margin:14px 0 20px; font-size:13.5px;
+  }
+  .data-table td, .data-table th{
+    padding:6px 10px 6px 0; border-bottom:1px dotted var(--hairline); text-align:left;
+    vertical-align:top;
+  }
+  .data-table th{color:var(--ink-faint); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em;}
+  .data-table .num{font-family:'IBM Plex Mono',monospace;}
+
+  .qblock{
+    border:1px solid var(--hairline);
+    background:var(--paper-raised);
+    border-radius:var(--radius);
+    padding:18px 20px 20px;
+    margin:18px 0;
+    box-shadow:var(--shadow);
+  }
+  .qkicker{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--ink-faint); margin-bottom:8px;
+  }
+  .qprompt{font-weight:600; margin-bottom:14px; font-size:15px;}
+  .qoptions{display:flex; flex-direction:column; gap:9px; margin-bottom:14px;}
+  .qoption{
+    display:flex; gap:10px; align-items:flex-start;
+    padding:10px 12px; border:1px solid var(--hairline); border-radius:var(--radius);
+    cursor:pointer; font-size:14px; background:var(--paper);
+    transition:border-color .12s ease;
+  }
+  .qoption:hover{border-color:var(--accent);}
+  .qblock.answered .qoption{cursor:default;}
+  .qblock.answered .qoption:hover{border-color:var(--hairline);}
+  .qoption input{margin-top:3px; flex:none;}
+  .qoption-body{display:flex; flex-direction:column; gap:4px;}
+  .qoption-note{
+    display:none; font-size:12.5px; color:var(--ink-soft);
+    border-top:1px dashed var(--hairline); padding-top:6px; margin-top:2px;
+  }
+  .qblock.answered .qoption-note{display:block;}
+  .qblock.answered .qoption.opt-correct{border-color:var(--good); background:var(--good-soft);}
+  .qblock.answered .qoption.opt-wrong-pick{border-color:var(--bad); background:var(--bad-soft);}
+  .qblock.answered .qoption.opt-missed{outline:1px dashed var(--warn);}
+
+  .check-btn, .continue-btn, .reveal-btn, .restart-btn{
+    appearance:none; border:none; cursor:pointer;
+    background:var(--accent); color:#fff;
+    font-family:'IBM Plex Sans',sans-serif; font-weight:600; font-size:13.5px;
+    padding:10px 18px; border-radius:var(--radius);
+    box-shadow:var(--shadow);
+  }
+  .check-btn:hover, .continue-btn:hover, .reveal-btn:hover, .restart-btn:hover{filter:brightness(1.08);}
+  .check-btn:disabled{opacity:.45; cursor:not-allowed;}
+  .qblock.answered .check-btn{display:none;}
+  .qresult{
+    margin-top:12px; font-size:13.5px; font-weight:600;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .qresult.ok{color:var(--good);}
+  .qresult.no{color:var(--bad);}
+
+  .stage-continue-wrap{margin-top:26px;}
+  .continue-btn[disabled]{opacity:.35; cursor:not-allowed;}
+
+  .subhead{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--ink-faint);
+    margin:26px 0 6px; padding-top:14px; border-top:1px solid var(--hairline);
+  }
+  .stage > .subhead:first-of-type{border-top:none; padding-top:0; margin-top:6px;}
+
+  .dialogue{margin:16px 0 20px;}
+  .bubble{
+    max-width:88%; padding:12px 15px; border-radius:12px; margin-bottom:10px; font-size:14.5px;
+  }
+  .bubble.patient{
+    background:var(--paper-sunken); border:1px solid var(--hairline);
+    border-bottom-left-radius:3px;
+  }
+  .bubble.patient .who{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-faint); margin-bottom:4px;}
+
+  .outcome-block{
+    background:var(--bad-soft); border-radius:var(--radius);
+    padding:22px 24px; margin:18px 0;
+  }
+  .outcome-block h3{color:var(--bad); font-size:19px;}
+  .outcome-block p{max-width:66ch;}
+
+  .recap-row{
+    display:grid; grid-template-columns: 130px 1fr; gap:14px;
+    padding:12px 0; border-bottom:1px dotted var(--hairline); font-size:13.5px;
+  }
+  .recap-row .label{color:var(--ink-faint); font-family:'IBM Plex Mono',monospace; font-size:11.5px; padding-top:2px;}
+  .recap-row .pick{font-weight:600; margin-bottom:2px;}
+  .recap-tag{
+    display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:10.5px;
+    letter-spacing:.05em; text-transform:uppercase; padding:2px 7px; border-radius:20px;
+    margin-left:8px; position:relative; top:-1px;
+  }
+  .recap-tag.ok{background:var(--good-soft); color:var(--good);}
+  .recap-tag.no{background:var(--bad-soft); color:var(--bad);}
+
+  .teaching-list{margin:0; padding-left:0; list-style:none;}
+  .teaching-list li{
+    padding:12px 0 12px 30px; border-bottom:1px dotted var(--hairline);
+    position:relative; font-size:14.5px;
+  }
+  .teaching-list li::before{
+    content:"—"; position:absolute; left:0; top:12px; color:var(--accent-ink);
+  }
+  .teaching-list li:last-child{border-bottom:none;}
+
+  textarea.reflect{
+    width:100%; min-height:110px; margin:12px 0 16px; padding:12px 14px;
+    border:1px solid var(--hairline); border-radius:var(--radius);
+    background:var(--paper); color:var(--ink); font-family:'IBM Plex Sans',sans-serif; font-size:14px;
+    resize:vertical;
+  }
+  .model-answer{display:none;}
+  .model-answer.shown{display:block;}
+
+  footer.end{
+    max-width:720px; padding:40px 0 10px; text-align:center;
+  }
+  footer.end p{margin:0 auto 18px; color:var(--ink-faint); font-size:13px;}
+  .disclaimer{
+    max-width:720px; margin-top:48px; padding-top:16px; border-top:1px solid var(--hairline);
+    font-size:12px; color:var(--ink-faint);
+  }
+
+  @media (prefers-reduced-motion:no-preference){
+    .stage{animation:rise .5s ease both;}
+    @keyframes rise{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <nav class="rail" aria-label="Consult stages">
+    <a class="back-link" href="../../">← All cases</a>
+    <div class="rail-eyebrow">Perioperative Consult Simulator</div>
+    <div class="rail-title">The One-Day Knee</div>
+    <div class="rail-sub">A 65-year-old man cleared for outpatient total knee arthroplasty. You are the consulting anesthesiologist.</div>
+
+    <ol class="navlist" id="navlist">
+      <li class="navitem is-current" data-nav="0"><span class="num">00</span> The chart</li>
+      <li class="navitem" data-nav="1"><span class="num">01</span> Cardiac risk &amp; the RVSP</li>
+      <li class="navitem" data-nav="2"><span class="num">02</span> Systems optimization</li>
+      <li class="navitem" data-nav="3"><span class="num">03</span> Site of care &amp; frailty</li>
+      <li class="navitem" data-nav="4"><span class="num">04</span> The anesthetic plan</li>
+      <li class="navitem" data-nav="5"><span class="num">05</span> The conversation</li>
+      <li class="navitem" data-nav="6"><span class="num">06</span> Outcome</li>
+      <li class="navitem" data-nav="7"><span class="num">07</span> Debrief</li>
+    </ol>
+
+    <div class="snapshot">
+      <h4>Patient snapshot</h4>
+      <div class="snap-row"><span class="k">Age / sex</span><span class="v">65 / M</span></div>
+      <div class="snap-row"><span class="k">Height / weight</span><span class="v">5'7" / 300 lb</span></div>
+      <div class="snap-row"><span class="k">BMI</span><span class="v">47.0</span></div>
+      <div class="snap-row"><span class="k">EF (recent TTE)</span><span class="v">~35–40%</span></div>
+      <div class="snap-row"><span class="k">RVSP</span><span class="v snap-flag">45 mmHg *</span></div>
+      <div class="snap-row"><span class="k">eGFR</span><span class="v">52 (CKD 3a)</span></div>
+      <div class="snap-row"><span class="k">HbA1c</span><span class="v">8.1%</span></div>
+      <div class="snap-row"><span class="k">Hgb</span><span class="v">13.8</span></div>
+      <div class="snap-row"><span class="k">OSA</span><span class="v">Severe, on CPAP</span></div>
+      <div class="snap-row"><span class="k">Falls, past year</span><span class="v">3</span></div>
+      <div class="score-pill">Checks answered: <b id="scoreCount">0</b>/<span id="scoreTotal">16</span> · Sound calls: <b id="scoreCorrect">0</b></div>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- STAGE 0 -->
+    <section class="stage" id="stage0" data-stage="0">
+      <div class="stage-eyebrow"><span class="n">0</span> The chart</div>
+      <h2>Mr. Halvorsen, 65</h2>
+      <p class="lede">He's sitting in your preoperative clinic with a folder of imaging and a date already circled on the calendar. The orthopedic note is two lines long: <em>"Severe tricompartmental OA, right knee. Discussed TKA. Patient agreeable. Please clear for surgery — planning same-day discharge from the surgery center."</em></p>
+
+      <div class="subhead">History</div>
+      <table class="data-table">
+        <tr><td>Chronic bronchitis / COPD</td><td>On tiotropium + albuterol PRN. No home O2. Last flare ~14 months ago.</td></tr>
+        <tr><td>Type 2 diabetes</td><td>Metformin + glargine. Home glucose logs are sparse.</td></tr>
+        <tr><td>Hypertension</td><td>Lisinopril, amlodipine. Home readings "run a little high."</td></tr>
+        <tr><td>Obstructive sleep apnea</td><td>Severe on diagnostic PSG four years ago. CPAP prescribed; adherence data not in the chart.</td></tr>
+        <tr><td>Bilateral knee osteoarthritis</td><td>Right worse than left. Uses a cane "sometimes." Pain limits him to short distances.</td></tr>
+        <tr><td>Cardiac</td><td>TTE eight weeks ago for dyspnea workup: EF moderately reduced, no significant valvular disease, no arrhythmia documented. RVSP 45 mmHg — not commented on in the cardiology note.</td></tr>
+        <tr><td>Renal</td><td>eGFR 52 mL/min/1.73m² (stage 3a CKD), stable on two prior labs.</td></tr>
+        <tr><td>Anemia</td><td>None — Hgb 13.8.</td></tr>
+      </table>
+
+      <div class="subhead">Function &amp; home</div>
+      <p>He falls. Three times in the last year, once landing him in the emergency department with a wrist contusion. He rarely leaves the house. His wife, Carol, has her own significant knee disease and has had to physically help him to the bathroom more than once when his mobility didn't let him get there in time. There is no other caregiver in the home. He hasn't driven in over a year.</p>
+
+      <div class="subhead">The ask</div>
+      <p>The surgeon wants general anesthesia and a same-day or next-day discharge from a freestanding ambulatory surgery center — increasingly routine for TKA in healthier patients, and the surgeon is treating this as a routine referral.</p>
+
+      <div class="callout">
+        <h4>Your role</h4>
+        <p>You are not here to approve or deny surgery — you're here to determine what "ready" actually means for this patient, and to say so plainly if the plan in front of you doesn't fit him. Work through the consult stage by stage. Each stage unlocks the next.</p>
+      </div>
+
+      <div class="stage-continue-wrap">
+        <button class="continue-btn" data-goto="1">Begin the consult →</button>
+      </div>
+    </section>
+
+    <!-- STAGE 1 -->
+    <section class="stage locked" id="stage1" data-stage="1">
+      <div class="stage-eyebrow"><span class="n">1</span> Cardiac risk &amp; the RVSP</div>
+      <h2>A number nobody mentioned</h2>
+      <p class="lede">The echo report is three paragraphs. Two of them are reassuring — no significant valve disease, no arrhythmia. The third line is easy to skim past: <strong>RVSP 45 mmHg</strong>. Cardiology's summary doesn't address it.</p>
+
+      <div class="qblock" data-qid="cardiac1" data-mode="single">
+        <div class="qkicker">Check 1 of 2 · single best answer</div>
+        <p class="qprompt">How should you characterize this patient's cardiac risk based on the available echocardiogram?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="false">
+            <input type="radio" name="cardiac1">
+            <span class="qoption-body">
+              <span>Low risk — no valve disease, no arrhythmia, and the EF is only "moderately" reduced.</span>
+              <span class="qoption-note">This reads the reassuring lines and stops there. A moderately reduced EF is itself a real perioperative risk factor, and it ignores the RVSP entirely.</span>
+            </span>
+          </label>
+          <label class="qoption" data-correct="false">
+            <input type="radio" name="cardiac1">
+            <span class="qoption-body">
+              <span>RVSP of 45 mmHg is a normal variant in a patient this size and can be disregarded.</span>
+              <span class="qoption-note">Obesity can make RVSP estimation technically harder, but it doesn't make an elevated number normal. 45 mmHg is above the threshold (roughly 35–40 mmHg) that raises the echocardiographic probability of pulmonary hypertension.</span>
+            </span>
+          </label>
+          <label class="qoption" data-correct="true">
+            <input type="radio" name="cardiac1">
+            <span class="qoption-body">
+              <span>HFrEF requires optimization, and the unaddressed RVSP of 45 mmHg is a red flag for possible pulmonary hypertension that needs its own workup before an elective arthroplasty.</span>
+              <span class="qoption-note">Correct. With known left heart disease, group 2 (pulmonary venous) pulmonary hypertension is the leading explanation — but it still needs to be characterized, because unrecognized pulmonary hypertension is strongly associated with perioperative morbidity and mortality, especially with the fluid shifts and positioning of major orthopedic surgery.</span>
+            </span>
+          </label>
+          <label class="qoption" data-correct="false">
+            <input type="radio" name="cardiac1">
+            <span class="qoption-body">
+              <span>Proceed to surgery — he has no cardiac symptoms, so further testing isn't indicated.</span>
+              <span class="qoption-note">Does he actually have no symptoms, or has crippling knee pain simply prevented him from ever generating enough exertion to reveal them? That distinction matters — see the next check.</span>
+            </span>
+          </label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="qblock" data-qid="cardiac2" data-mode="multi">
+        <div class="qkicker">Check 2 of 2 · select all that apply</div>
+        <p class="qprompt">Which steps belong in your workup and optimization plan before you'll consider clearing him?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="true">
+            <input type="checkbox">
+            <span class="qoption-body">
+              <span>Dedicated echo focused on RV size/function and a better PA pressure estimate.</span>
+              <span class="qoption-note">The screening TTE flagged the number; it wasn't built to characterize it.</span>
+            </span>
+          </label>
+          <label class="qoption" data-correct="true">
+            <input type="checkbox">
+            <span class="qoption-body">
+              <span>NT-proBNP.</span>
+              <span class="qoption-note">Useful both for HFrEF optimization and as supporting evidence in the pulmonary hypertension probability assessment.</span>
+            </span>
+          </label>
+          <label class="qoption" data-correct="true">
+            <input type="checkbox">
+            <span class="qoption-body">
+              <span>Cardiology re-referral that explicitly addresses the RVSP finding and confirms guideline-directed HFrEF therapy.</span>
+              <span class="qoption-note">The first cardiology note simply didn't engage with the number — ask them to, directly.</span>
+            </span>
+          </label>
+          <label class="qoption" data-correct="true">
+            <input type="checkbox">
+            <span class="qoption-body">
+              <span>Treat his self-reported functional capacity as unreliable, since knee pain — not cardiopulmonary limitation — is what's capped his exertion.</span>
+              <span class="qoption-note">He can't climb two flights of stairs, but that tells you about his knees, not his heart. Functional capacity by history is not a valid stress test here.</span>
+            </span>
+          </label>
+          <label class="qoption" data-correct="false">
+            <input type="checkbox">
+            <span class="qoption-body">
+              <span>Right heart catheterization for every patient with an RVSP over 40, regardless of other findings.</span>
+              <span class="qoption-note">RHC is the diagnostic standard when the noninvasive workup lands in an intermediate-to-high probability range or findings are discordant — it's not a reflexive first step for any elevated RVSP.</span>
+            </span>
+          </label>
+          <label class="qoption" data-correct="false">
+            <input type="checkbox">
+            <span class="qoption-body">
+              <span>Nothing further — he's already followed by cardiology, so this is their problem, not yours.</span>
+              <span class="qoption-note">Cardiology saw the number and didn't act on it. Someone has to close that loop before an elective, deferrable procedure — and as the perioperative consultant, that's you.</span>
+            </span>
+          </label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="stage-continue-wrap">
+        <button class="continue-btn" data-goto="2" disabled>Continue to systems optimization →</button>
+      </div>
+    </section>
+
+    <!-- STAGE 2 -->
+    <section class="stage locked" id="stage2" data-stage="2">
+      <div class="stage-eyebrow"><span class="n">2</span> Systems optimization</div>
+      <h2>Five problems, one clinic visit</h2>
+      <p class="lede">None of his other comorbidities are exotic. That's exactly why it's easy to wave each one through individually — and miss that together, they define a patient a low-acuity surgery center was never built for.</p>
+
+      <div class="qblock" data-qid="pulm" data-mode="multi">
+        <div class="qkicker">COPD / chronic bronchitis · select all that apply</div>
+        <p class="qprompt">Which of these are appropriate pulmonary optimization steps?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Confirm he's at his pulmonary baseline and optimize his bronchodilator regimen.</span><span class="qoption-note">Standard first step — surgery should wait for a stable baseline, not a flare.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Preoperative education on incentive spirometry and early mobilization for pulmonary toilet.</span><span class="qoption-note">Cheap, effective, and especially relevant given his obesity and planned opioid exposure.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Ask about smoking status and offer cessation resources if applicable.</span><span class="qoption-note">Always worth asking — it isn't in the chart yet.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="checkbox"><span class="qoption-body"><span>Order a chest X-ray as a routine part of clearance.</span><span class="qoption-note">Not indicated absent a change in symptoms — routine preop CXR doesn't change management in stable COPD.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="checkbox"><span class="qoption-body"><span>COPD is a contraindication to surgery — decline to clear him.</span><span class="qoption-note">Overcorrection. Stable COPD is a risk factor to manage and plan around, not an automatic disqualifier.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="qblock" data-qid="osa" data-mode="single">
+        <div class="qkicker">Obstructive sleep apnea · single best answer</div>
+        <p class="qprompt">He's already diagnosed and "on CPAP." What's the right move?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="false"><input type="radio" name="osa"><span class="qoption-body"><span>Nothing more is needed — the diagnosis is established and treatment is prescribed.</span><span class="qoption-note">A prescription isn't the same as adherence. "On CPAP" with unknown usage data is a very different risk than a well-controlled AHI.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="radio" name="osa"><span class="qoption-body"><span>Confirm actual CPAP adherence/settings, plan for him to bring his own device to the hospital, and build in extended postoperative pulse-oximetry monitoring with an opioid-sparing plan.</span><span class="qoption-note">Correct — severe OSA plus a class III obesity plus planned opioids is exactly the combination continuous postoperative monitoring guidance is written for.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="radio" name="osa"><span class="qoption-body"><span>Cancel CPAP for the perioperative period to simplify recovery-room logistics.</span><span class="qoption-note">Backwards — CPAP should continue perioperatively, including in recovery, not be stopped.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="qblock" data-qid="renal" data-mode="multi">
+        <div class="qkicker">Stage 3a CKD · select all that apply</div>
+        <p class="qprompt">Which medication and planning decisions fit his renal function?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Avoid NSAIDs in the perioperative multimodal analgesia plan.</span><span class="qoption-note">A common reflex for "opioid-sparing" TKA pain control that needs to be deliberately overridden here.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Renally dose or substitute medications cleared by the kidney.</span><span class="qoption-note">Includes some antibiotics and opioids — review the whole perioperative order set, not just the anesthetic.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Hold his ACE inhibitor the morning of surgery.</span><span class="qoption-note">Current perioperative guidance favors holding ACEI/ARB on the day of surgery to reduce the risk of refractory intraoperative hypotension — particularly relevant given his reduced EF.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="checkbox"><span class="qoption-body"><span>Continue every home medication unchanged through the morning of surgery.</span><span class="qoption-note">A "don't touch anything" default misses the ACE inhibitor issue above.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="qblock" data-qid="dm" data-mode="multi">
+        <div class="qkicker">Diabetes · select all that apply</div>
+        <p class="qprompt">HbA1c is 8.1%. What belongs in the plan?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Discuss a preoperative glycemic optimization window before proceeding, given the link between elevated HbA1c and surgical site infection after arthroplasty.</span><span class="qoption-note">An HbA1c in this range is a modifiable infection-risk factor — worth raising explicitly with the patient and surgeon, not just noting.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Set an intraoperative/postoperative glucose target (roughly 140–180 mg/dL) and a monitoring plan.</span><span class="qoption-note">Standard perioperative glycemic target range for non-critically-ill surgical patients.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Hold metformin and adjust glargine dosing per standard day-of-surgery protocol.</span><span class="qoption-note">Routine, but easy to omit from a rushed clearance note.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="checkbox"><span class="qoption-body"><span>No preoperative A1c is necessary since he isn't on an insulin drip.</span><span class="qoption-note">Backwards — the A1c is precisely what tells you whether he needs a delay for optimization.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="qblock" data-qid="htn" data-mode="single">
+        <div class="qkicker">Hypertension · single best answer</div>
+        <p class="qprompt">Home readings "run a little high." What's the right response?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="false"><input type="radio" name="htn"><span class="qoption-body"><span>Ignore it — mild hypertension isn't a reason to delay orthopedic surgery.</span><span class="qoption-note">True in isolation, but "a little high" deserves an actual number and a plan, not a shrug — especially stacked on reduced EF and CKD.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="radio" name="htn"><span class="qoption-body"><span>Quantify control with recent home readings, confirm it's reasonably managed, and continue his regimen (aside from the ACE inhibitor, held day-of) through surgery.</span><span class="qoption-note">Correct — verify rather than assume, then treat it as one more input into the overall risk picture rather than an isolated checkbox.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="stage-continue-wrap">
+        <button class="continue-btn" data-goto="3" disabled>Continue to site of care →</button>
+      </div>
+    </section>
+
+    <!-- STAGE 3 -->
+    <section class="stage locked" id="stage3" data-stage="3">
+      <div class="stage-eyebrow"><span class="n">3</span> Site of care &amp; frailty</div>
+      <h2>"Essentially a one-day procedure"</h2>
+      <p class="lede">TKA has genuinely moved toward same-day and ambulatory-center pathways for a lot of patients. The surgeon's plan isn't unreasonable in the abstract — the question is whether it fits <em>this</em> patient: BMI 47, an unresolved cardiopulmonary question, three falls in the last year, and a wife who cannot reliably catch him if he goes down.</p>
+
+      <div class="qblock" data-qid="siteOfCare" data-mode="single">
+        <div class="qkicker">Single best answer</div>
+        <p class="qprompt">Do you agree with performing this as a one-day case at a freestanding ambulatory surgery center?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="false"><input type="radio" name="siteOfCare"><span class="qoption-body"><span>Yes — TKA is increasingly done as same-day outpatient surgery nationally, and objecting would be overly conservative.</span><span class="qoption-note">That trend describes healthier, better-supported patients. It doesn't transfer automatically to this one.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="radio" name="siteOfCare"><span class="qoption-body"><span>No — between the unresolved RVSP/EF question, severe OSA, class III obesity, recurrent falls, and unreliable home support, this patient needs a hospital-based setting with inpatient capability, not a freestanding low-acuity center, and his disposition planning should start now rather than after surgery.</span><span class="qoption-note">Correct. Ambulatory/office-based surgery guidance generally reserves freestanding, low-acuity settings for patients with well-controlled comorbidities and reliable support at home — this patient currently fits neither criterion.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="radio" name="siteOfCare"><span class="qoption-body"><span>Site of care is the surgeon's call, not something the anesthesia consult weighs in on.</span><span class="qoption-note">Site-of-care and level-of-care recommendations are core to a perioperative medicine consult — this is exactly the judgment the surgeon is relying on you for.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="radio" name="siteOfCare"><span class="qoption-body"><span>Cancel the surgery outright — he's too high-risk for TKA at all.</span><span class="qoption-note">Too extreme. The issue is setting, optimization, and planning, not whether he can ever have this operation.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="callout">
+        <h4>Worth naming out loud</h4>
+        <p>His wife's own knee disease isn't a footnote — it's load-bearing information. A caregiver who can't physically catch a falling 300-lb man is not the safety net a same-day discharge plan assumes exists.</p>
+      </div>
+
+      <div class="stage-continue-wrap">
+        <button class="continue-btn" data-goto="4" disabled>Continue to the anesthetic plan →</button>
+      </div>
+    </section>
+
+    <!-- STAGE 4 -->
+    <section class="stage locked" id="stage4" data-stage="4">
+      <div class="stage-eyebrow"><span class="n">4</span> The anesthetic plan</div>
+      <h2>The surgeon wants general</h2>
+      <p class="lede">It's a reasonable default request, not a red flag by itself. Your job is to actually weigh it against the alternatives for this specific patient rather than simply complying — or simply overriding it.</p>
+
+      <div class="qblock" data-qid="anesAdv" data-mode="multi">
+        <div class="qkicker">Select all that are genuine advantages of spinal ± peripheral regional over GA here</div>
+        <p class="qprompt">What does neuraxial/regional anesthesia plausibly buy this particular patient?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Avoids airway instrumentation in a patient with severe OSA and a difficult-airway-prone body habitus.</span><span class="qoption-note">A real and relevant advantage given his OSA and obesity.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Reduces systemic opioid requirements, lowering the risk of postoperative respiratory depression in a severe-OSA patient.</span><span class="qoption-note">Opioid-sparing multimodal analgesia is a core rationale for regional technique in exactly this population.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Associated with fewer postoperative pulmonary complications in high-risk pulmonary patients undergoing lower-extremity arthroplasty.</span><span class="qoption-note">Consistent with the literature comparing neuraxial to general anesthesia for major joint replacement in higher-risk patients.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="checkbox"><span class="qoption-body"><span>Eliminates cardiac risk entirely, since the heart isn't directly "involved."</span><span class="qoption-note">Overstated — sympathetic blockade from a spinal has its own hemodynamic effects, especially relevant with a reduced EF. See the next check.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="qblock" data-qid="anesLimit" data-mode="multi">
+        <div class="qkicker">Select all that are genuine limitations to plan around</div>
+        <p class="qprompt">What has to be worked through before neuraxial anesthesia is actually feasible here?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Technically difficult landmark identification and needle placement at BMI 47 — likely needs ultrasound guidance and a longer needle, and positioning itself (sitting, with painful knees) may be difficult.</span><span class="qoption-note">A real, practical barrier worth planning for rather than discovering in the room.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Anticoagulant/antiplatelet medication timing needs review against standard neuraxial-safety timing intervals before block placement.</span><span class="qoption-note">Standard due diligence before any neuraxial technique.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Sympathectomy from spinal blockade can cause significant hypotension, which needs deliberate fluid and vasopressor planning given his reduced EF.</span><span class="qoption-note">Neuraxial anesthesia is not hemodynamically "free" in a patient with HFrEF — it changes the risk, it doesn't erase it.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="checkbox"><span class="qoption-body"><span>His COPD is an absolute contraindication to neuraxial anesthesia.</span><span class="qoption-note">Backwards — stable COPD is generally a reason to favor neuraxial technique over GA, not to avoid it.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="qblock" data-qid="anesBlock" data-mode="single">
+        <div class="qkicker">Peripheral regional · single best answer</div>
+        <p class="qprompt">For postoperative analgesia, which peripheral nerve block strategy fits him best?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="false"><input type="radio" name="anesBlock"><span class="qoption-body"><span>Femoral nerve block, since it gives the most complete coverage.</span><span class="qoption-note">Femoral block causes significant quadriceps weakness — a real problem in a patient who already falls three times a year.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="radio" name="anesBlock"><span class="qoption-body"><span>Adductor canal block ± IPACK, which preserves quadriceps strength for early mobilization while still reducing opioid needs.</span><span class="qoption-note">Correct — and the motor-sparing property matters more than usual in a patient whose fall risk is already this high.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="radio" name="anesBlock"><span class="qoption-body"><span>Skip peripheral blocks — spinal anesthesia alone covers postoperative pain adequately.</span><span class="qoption-note">Spinal anesthesia wears off; it doesn't provide extended postoperative analgesia. Blocks are a meaningful opioid-sparing adjunct here.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="qblock" data-qid="anesFinal" data-mode="single">
+        <div class="qkicker">Putting it together · single best answer</div>
+        <p class="qprompt">How do you respond to the surgeon's request for general anesthesia?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="false"><input type="radio" name="anesFinal"><span class="qoption-body"><span>Comply with GA as requested, without further discussion.</span><span class="qoption-note">Skips a conversation that materially affects this patient's respiratory and hemodynamic risk.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="radio" name="anesFinal"><span class="qoption-body"><span>Recommend spinal anesthesia with an adductor canal/IPACK block as the primary plan, reserving GA for technical failure, patient refusal, or a true contraindication — and explain the reasoning to the surgeon.</span><span class="qoption-note">Correct, and collaborative rather than adversarial — the goal is a shared, reasoned plan, not a unilateral override of the surgeon's request.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="radio" name="anesFinal"><span class="qoption-body"><span>Insist on regional anesthesia and refuse to discuss GA as an option.</span><span class="qoption-note">Also not collaborative — and GA may still end up necessary if neuraxial placement fails or the patient declines it.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="stage-continue-wrap">
+        <button class="continue-btn" data-goto="5" disabled>Continue to the conversation →</button>
+      </div>
+    </section>
+
+    <!-- STAGE 5 -->
+    <section class="stage locked" id="stage5" data-stage="5">
+      <div class="stage-eyebrow"><span class="n">5</span> The conversation</div>
+      <h2>Setting expectations</h2>
+      <p class="lede">The surgeon told him he'd likely be home the same day. Now it's your job to have the harder, more honest version of that conversation.</p>
+
+      <div class="dialogue">
+        <div class="bubble patient"><div class="who">MR. HALVORSEN</div>Doc told me I'd probably be home same day. Carol can help me — she's done it before, when I've had trouble getting to the bathroom.</div>
+      </div>
+
+      <div class="qblock" data-qid="dialogue1" data-mode="single">
+        <div class="qkicker">Choose your response</div>
+        <p class="qprompt">What do you say?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="false"><input type="radio" name="dialogue1"><span class="qoption-body"><span>"That sounds fine — I'm sure it'll work out."</span><span class="qoption-note">Avoids the conversation he actually needs, and sets him up to be surprised by his own recovery.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="radio" name="dialogue1"><span class="qoption-body"><span>"I want to be honest with you — given how many times you've fallen this year, and that Carol has her own knee problems, I'm not comfortable planning on you going straight home the same day. I think we should plan for at least a short hospital stay, and possibly some time at a rehab facility, so you have real support while you're re-learning how to walk on this new knee."</span><span class="qoption-note">Correct — honest, specific to his actual risk factors, and reframes the plan proactively instead of leaving it to be discovered postoperatively.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="radio" name="dialogue1"><span class="qoption-body"><span>"You should really cancel this surgery."</span><span class="qoption-note">Overcorrects — the issue is the plan around the surgery, not necessarily the surgery itself.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="radio" name="dialogue1"><span class="qoption-body"><span>"Carol will just have to manage — there's no other option."</span><span class="qoption-note">There is another option, and finding it is the point of this conversation.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="dialogue">
+        <div class="bubble patient"><div class="who">CAROL</div>How much walking will he actually need to do, and how soon? I don't know if I can be the one catching him if he starts to go down.</div>
+      </div>
+
+      <div class="qblock" data-qid="dialogue2" data-mode="single">
+        <div class="qkicker">Choose your response</div>
+        <p class="qprompt">What do you say?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="false"><input type="radio" name="dialogue2"><span class="qoption-body"><span>"Don't worry, most people do fine — physical therapy will handle it."</span><span class="qoption-note">Vague reassurance that doesn't actually answer her very reasonable, specific fear.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="radio" name="dialogue2"><span class="qoption-body"><span>"That's exactly the right question, and honestly, you shouldn't have to be the one catching him. He'll need to show he can mobilize safely with a walker and physical therapy before anyone decides where he goes next — and if that's not happening quickly enough, a short stay at a rehab facility, with staff trained for this, is a completely normal and often better outcome than pushing a discharge home too early."</span><span class="qoption-note">Correct — validates her concern, sets an objective mobility milestone rather than a fixed discharge date, and normalizes rehab/SNF as a good outcome rather than a failure.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="radio" name="dialogue2"><span class="qoption-body"><span>"If it comes to that we'll figure it out after surgery."</span><span class="qoption-note">This is exactly the planning that needs to happen before surgery, given what's already known about his fall risk and her limitations.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="qblock" data-qid="discharge" data-mode="multi">
+        <div class="qkicker">Discharge planning · select all that apply</div>
+        <p class="qprompt">Given what you know about his home situation, what should be arranged proactively — before surgery, not reactively after?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Early postoperative PT/OT evaluation with an objective mobility milestone gating any discharge decision.</span><span class="qoption-note">Replaces an arbitrary "day one" target with an actual functional checkpoint.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Case management / social work involved before surgery to pre-screen rehab or skilled nursing options.</span><span class="qoption-note">Arranging this in advance avoids a scramble — or a premature discharge — after the fact.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>A home safety evaluation, given the existing fall history.</span><span class="qoption-note">Directly relevant given three falls in the past year.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="checkbox"><span class="qoption-body"><span>Default to discharge home, and only reconsider if a problem comes up after surgery.</span><span class="qoption-note">Reactive planning for a patient whose risk factors are all already known on paper today.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="stage-continue-wrap">
+        <button class="continue-btn" data-goto="6" disabled>See what happens →</button>
+      </div>
+    </section>
+
+    <!-- STAGE 6 -->
+    <section class="stage locked" id="stage6" data-stage="6">
+      <div class="stage-eyebrow"><span class="n">6</span> Outcome</div>
+      <h2>Eleven weeks later</h2>
+      <div class="outcome-block">
+        <h3>A periprosthetic infection</h3>
+        <p>The right knee replacement goes forward. He recovers slowly but is discharged. Five weeks later he returns with a hot, swollen, draining knee. Cultures confirm a periprosthetic joint infection. It does not resolve with a single washout — he goes on to a second debridement, then a staged revision with an antibiotic spacer, then reimplantation, spread across several months and two more hospital admissions.</p>
+        <p>Each surgery costs him strength and mobility he didn't have much of to begin with. By the time the joint is finally clear of infection, his functional status has declined substantially from where it started. He now requires a walker for daily ambulation — a permanent step down from his already-limited baseline.</p>
+      </div>
+      <p>This is the point in a real case where it's tempting to ask "who missed something?" It's worth resisting that reflex before the next stage. Periprosthetic joint infection is one of the outcomes in orthopedic surgery that can occur despite a well-run perioperative process — obesity alone is an independent, well-established risk factor for it, more or less regardless of what else is optimized.</p>
+      <p>Still: a good outcome isn't guaranteed by good process, but a bad outcome is worth examining for what, if anything, was in fact modifiable. That's the last stage.</p>
+      <div class="stage-continue-wrap">
+        <button class="continue-btn" data-goto="7">Begin the debrief →</button>
+      </div>
+    </section>
+
+    <!-- STAGE 7 -->
+    <section class="stage locked" id="stage7" data-stage="7">
+      <div class="stage-eyebrow"><span class="n">7</span> Debrief</div>
+      <h2>What was actually preventable?</h2>
+      <p class="lede">Not everything. Some of it, maybe. The value of this question isn't in assigning blame after the fact — it's in noticing, before the fact, which parts of a plan like this are genuinely fixed and which are choices.</p>
+
+      <div class="subhead">Your calls in this consult</div>
+      <div id="recapArea"></div>
+
+      <div class="qblock" data-qid="preventable" data-mode="multi">
+        <div class="qkicker">Select all that represent a real, modifiable contributor to this outcome or its severity</div>
+        <p class="qprompt">Which of these plausibly could have changed this patient's trajectory, even if none of them guarantee it?</p>
+        <div class="qoptions">
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Performing the procedure at a hospital-based facility rather than a freestanding low-acuity center, given his comorbidity burden and unresolved cardiopulmonary question.</span><span class="qoption-note">Wouldn't have prevented infection outright, but changes the monitoring, escalation capability, and immediate postoperative surveillance available if something starts to go wrong.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Preoperative glycemic optimization given an HbA1c of 8.1%.</span><span class="qoption-note">Elevated HbA1c is a recognized, modifiable risk factor for surgical site infection in arthroplasty — a real, if not guaranteed, lever.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>Proactive discharge/rehab planning rather than a reactive same-day-discharge default, given known fall risk and an unreliable caregiver.</span><span class="qoption-note">Wouldn't have prevented the infection, but likely would have reduced the compounding functional decline from unsafe mobility during recovery.</span></span></label>
+          <label class="qoption" data-correct="true"><input type="checkbox"><span class="qoption-body"><span>A more explicit informed-consent conversation about his individual infection and complication risk — including obesity as an independent risk factor — as part of genuinely shared decision-making about timing.</span><span class="qoption-note">Doesn't change the biology, but changes whether he and his surgeon made this decision with the real risk in view, including the option of further prehabilitation or delay.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="checkbox"><span class="qoption-body"><span>Fully evaluating the RVSP/pulmonary hypertension question before surgery.</span><span class="qoption-note">Worth doing — but there's no established mechanistic link between an elevated RVSP and periprosthetic joint infection specifically. This was the right call for cardiovascular risk, not a lever against this particular complication.</span></span></label>
+          <label class="qoption" data-correct="false"><input type="checkbox"><span class="qoption-body"><span>Choosing spinal instead of general anesthesia.</span><span class="qoption-note">A sound choice for pulmonary and hemodynamic risk — but anesthetic technique isn't an established driver of periprosthetic infection risk.</span></span></label>
+        </div>
+        <button class="check-btn">Check my answer</button>
+        <div class="qresult" hidden></div>
+      </div>
+
+      <div class="subhead">Your reflection</div>
+      <p>Before reading the summary below, write a few sentences: what, if anything, would you have done differently — and what do you think was simply bad luck?</p>
+      <textarea class="reflect" placeholder="Type your thoughts here. This isn't graded — it's just yours."></textarea>
+      <button class="reveal-btn" id="revealBtn">Reveal the teaching summary</button>
+
+      <div class="model-answer" id="modelAnswer">
+        <div class="subhead">Teaching summary</div>
+        <ul class="teaching-list">
+          <li><strong>Site of care was the clearest miss.</strong> A patient with an unresolved cardiac question, severe OSA, class III obesity, and recurrent falls doesn't fit the risk profile a freestanding ambulatory center is designed for — independent of whether it would have changed this specific infection.</li>
+          <li><strong>The RVSP was the right thing to chase, for the right reason — just not this one.</strong> It's a genuine marker of underlying cardiovascular risk that deserved workup. This case is also a reminder that "what should have been done" and "what would have prevented this specific complication" aren't always the same list — both belong in a good debrief.</li>
+          <li><strong>Glycemic control and obesity are the two levers most directly tied to periprosthetic infection risk in the literature.</strong> One is modifiable on a timescale of weeks to months; the other usually is not on any timescale that fits an elective schedule — which is itself worth discussing openly with the patient.</li>
+          <li><strong>Discharge planning should have been designed around his actual home, not a generic pathway.</strong> A caregiver who cannot physically catch a falling patient isn't a "soft" concern — it's a hard constraint on safe early discharge.</li>
+          <li><strong>Not every bad outcome indicts the process that preceded it.</strong> Periprosthetic joint infection can occur in well-optimized, well-planned patients. The standard for a good consult is a well-reasoned plan given the information available — not a guarantee of the outcome.</li>
+        </ul>
+      </div>
+
+      <footer class="end">
+        <p>You've completed this simulation.</p>
+        <button class="restart-btn" id="restartBtn">Start over</button>
+      </footer>
+    </section>
+
+    <p class="disclaimer">Fictional patient, built for education. This simulation is a teaching exercise for anesthesiology and perioperative medicine learners and is not clinical guidance for any real patient.</p>
+
+  </main>
+</div>
+
+<script>
+(function(){
+  var picks = {};
+
+  function score(){
+    var blocks = document.querySelectorAll('.qblock');
+    var answered = 0, correct = 0;
+    blocks.forEach(function(b){
+      if(b.classList.contains('answered')){
+        answered++;
+        if(b.classList.contains('block-correct')) correct++;
+      }
+    });
+    document.getElementById('scoreCount').textContent = answered;
+    document.getElementById('scoreCorrect').textContent = correct;
+  }
+  document.getElementById('scoreTotal').textContent = document.querySelectorAll('.qblock').length;
+
+  function stageComplete(stageEl){
+    var blocks = stageEl.querySelectorAll('.qblock');
+    for(var i=0;i<blocks.length;i++){
+      if(!blocks[i].classList.contains('answered')) return false;
+    }
+    return true;
+  }
+
+  function maybeEnableContinue(stageEl){
+    var btn = stageEl.querySelector('.continue-btn[disabled]');
+    if(btn && stageComplete(stageEl)) btn.disabled = false;
+  }
+
+  function checkBlock(block){
+    if(block.classList.contains('answered')) return;
+    var options = Array.prototype.slice.call(block.querySelectorAll('.qoption'));
+    var anySelected = options.some(function(o){ return o.querySelector('input').checked; });
+    if(!anySelected){
+      var r = block.querySelector('.qresult');
+      r.hidden = false;
+      r.className = 'qresult no';
+      r.textContent = 'Select an answer before checking.';
+      return;
+    }
+    var allCorrect = true;
+    var chosenLabel = '';
+    options.forEach(function(opt){
+      var input = opt.querySelector('input');
+      var isCorrect = opt.dataset.correct === 'true';
+      if(input.checked !== isCorrect) allCorrect = false;
+      opt.classList.toggle('opt-correct', isCorrect);
+      opt.classList.toggle('opt-wrong-pick', !isCorrect && input.checked);
+      opt.classList.toggle('opt-missed', isCorrect && !input.checked);
+      if(input.checked){
+        var textEl = opt.querySelector('.qoption-body > span:first-child');
+        chosenLabel = textEl ? textEl.textContent : '';
+      }
+      input.disabled = true;
+    });
+    block.classList.add('answered');
+    block.classList.toggle('block-correct', allCorrect);
+    var result = block.querySelector('.qresult');
+    result.hidden = false;
+    result.className = 'qresult ' + (allCorrect ? 'ok' : 'no');
+    result.textContent = allCorrect ? 'Sound call — see the annotations above.' : 'Worth reconsidering — see the annotations above.';
+
+    picks[block.dataset.qid] = { label: chosenLabel, correct: allCorrect };
+
+    score();
+    maybeEnableContinue(block.closest('.stage'));
+  }
+
+  document.addEventListener('click', function(e){
+    if(e.target.classList.contains('check-btn')){
+      checkBlock(e.target.closest('.qblock'));
+    }
+  });
+
+  function unlock(idx){
+    var el = document.getElementById('stage' + idx);
+    if(!el) return;
+    el.classList.remove('locked');
+    var navPrev = document.querySelector('.navitem.is-current');
+    if(navPrev){ navPrev.classList.remove('is-current'); navPrev.classList.add('is-unlocked','is-done'); }
+    var nav = document.querySelector('.navitem[data-nav="'+idx+'"]');
+    if(nav){ nav.classList.add('is-unlocked','is-current'); }
+    if(String(idx) === '7'){ buildRecap(); }
+    setTimeout(function(){ el.scrollIntoView({behavior:'smooth', block:'start'}); }, 60);
+  }
+
+  document.addEventListener('click', function(e){
+    if(e.target.classList.contains('continue-btn') && !e.target.disabled){
+      unlock(e.target.dataset.goto);
+    }
+  });
+
+  document.getElementById('navlist').addEventListener('click', function(e){
+    var item = e.target.closest('.navitem.is-unlocked');
+    if(!item) return;
+    var el = document.getElementById('stage' + item.dataset.nav);
+    if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
+  });
+
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function tag(correct){
+    return '<span class="recap-tag ' + (correct ? 'ok' : 'no') + '">' + (correct ? 'sound call' : 'reconsider') + '</span>';
+  }
+
+  function buildRecap(){
+    var rows = [
+      { id:'cardiac1', label:'Cardiac read' },
+      { id:'siteOfCare', label:'Site of care' },
+      { id:'anesFinal', label:'Anesthesia plan' },
+      { id:'dialogue1', label:'The conversation' }
+    ];
+    var html = '';
+    rows.forEach(function(r){
+      var p = picks[r.id];
+      if(!p) return;
+      html += '<div class="recap-row"><div class="label">' + r.label + '</div><div><div class="pick">' + esc(p.label) + tag(p.correct) + '</div></div></div>';
+    });
+    document.getElementById('recapArea').innerHTML = html || '<p style="color:var(--ink-faint);font-size:13px;">No prior answers captured — you may have skipped ahead.</p>';
+  }
+
+  document.getElementById('revealBtn').addEventListener('click', function(){
+    document.getElementById('modelAnswer').classList.add('shown');
+    this.style.display = 'none';
+  });
+
+  document.getElementById('restartBtn').addEventListener('click', function(){
+    location.reload();
+  });
+})();
+</script>
+</body>
+</html>
