@@ -1781,7 +1781,7 @@ function bindSandbox(){
   });
   var resetBtn = document.querySelector("[data-sandbox-reset]");
   if(resetBtn){
-    resetBtn.addEventListener("click", function(){ render(); });
+    resetBtn.addEventListener("click", function(){ render({keepScroll:true}); });
   }
 }
 
@@ -1907,10 +1907,15 @@ function caseHtml(){
 /* ============================= EVENTS ============================= */
 var app = document.getElementById("app");
 
-function render(){
+/* render({keepScroll:true}) redraws in place (checking answers, confirming a
+   calculator, choosing labs); a plain render() is for moving to a new view or
+   stage, where starting at the top is what the learner expects. */
+function render(opts){
+  var keep = opts && opts.keepScroll;
+  var y = window.scrollY || window.pageYOffset || 0;
   app.innerHTML = state.view==="menu" ? menuHtml() : state.view==="sandbox" ? sandboxHtml() : caseHtml();
   bind();
-  window.scrollTo({top:0});
+  if(keep){ window.scrollTo(0, y); } else { window.scrollTo({top:0}); }
 }
 
 function bind(){
@@ -1983,7 +1988,7 @@ function bind(){
       if(!stageReady(c, stageId)) return;
       c._stageChecked[stageId] = true;
       c._stageScores[stageId] = stageScore(c, stageId);
-      render();
+      render({keepScroll:true});
     });
   }
 
@@ -1993,7 +1998,7 @@ function bind(){
       var c = CASES[state.caseIdx];
       var stage = btn.getAttribute("data-stage"), block = btn.getAttribute("data-block");
       c._confirmed[stage+"."+block] = true;
-      render();
+      render({keepScroll:true});
     });
   });
 
@@ -2002,7 +2007,7 @@ function bind(){
     btn.addEventListener("click", function(){
       var c = CASES[state.caseIdx];
       c._labsChoice = btn.getAttribute("data-labs-choice");
-      render();
+      render({keepScroll:true});
     });
   });
 
