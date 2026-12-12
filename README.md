@@ -4,7 +4,11 @@ Interactive, case-based perioperative consult simulations for anesthesiology and
 
 Each case is a single self-contained HTML page with no backend: learners work through the consult stage by stage, answer single- and multi-select checks with immediate per-option rationale, and finish with a debrief that recaps their own choices.
 
-## Cases
+## Simulator Lab (`lab/`)
+
+Five scored cases (Maria Alvarez, Robert Chen, Diane Foster, Walter Higgins, Dennis Marsh) covering chart review, diagnostic workup, MACE risk stratification (ASA, DASI, AUB-HAS2, Gupta MICA, ARISCAT), CV management, surgical suitability, acuity/care setting, optimization, and a scored debrief, plus a Build-Your-Own-Patient sandbox. Progress is saved per browser in localStorage.
+
+## Narrative cases
 
 | Case | Path | Focus |
 |---|---|---|
